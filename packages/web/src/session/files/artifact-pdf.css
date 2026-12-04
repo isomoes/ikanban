@@ -17,10 +17,17 @@
   }
 }
 
-[data-slot="artifact-pdf"]:modal {
+[data-slot="artifact-pdf-dialog"]:modal {
   position: fixed;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   height: 100dvh;
+  margin: 0;
+  border: 0;
+  color: inherit;
+  background: var(--v2-background-bg-base);
   max-width: none;
   max-height: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)

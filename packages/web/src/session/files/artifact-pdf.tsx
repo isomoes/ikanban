@@ -18,9 +18,13 @@ export function ArtifactPdf(props: { filename: string; content: FileContent }) {
   let toggle!: HTMLButtonElement
 
   const toggleExpanded = () => {
-    dialog.close()
-    if (expanded()) dialog.show()
-    else dialog.showModal()
+    if (expanded()) {
+      dialog.close()
+      dialog.before(preview)
+    } else {
+      dialog.append(preview)
+      dialog.showModal()
+    }
     setExpanded(!expanded())
     toggle.focus({ preventScroll: true })
   }
@@ -127,18 +131,8 @@ export function ArtifactPdf(props: { filename: string; content: FileContent }) {
     })
   }))
 
-  return (
-    <dialog
-      ref={dialog}
-      open
-      data-slot="artifact-pdf"
-      aria-label={props.filename}
-      onCancel={(event) => {
-        if (!expanded()) return
-        event.preventDefault()
-        toggleExpanded()
-      }}
-    >
+  const preview = (
+    <div data-slot="artifact-pdf">
       <div class="flex min-h-11 shrink-0 items-center gap-2 border-b border-v2-border-border-base px-2">
         <span class="min-w-0 flex-1 truncate text-13-medium" title={props.filename}>{props.filename}</span>
         <Show when={position()}>
@@ -192,6 +186,21 @@ export function ArtifactPdf(props: { filename: string; content: FileContent }) {
           )}
         </Show>
       </div>
-    </dialog>
+    </div>
+  ) as HTMLDivElement
+
+  return (
+    <div class="flex min-h-0 flex-1 flex-col">
+      {preview}
+      <dialog
+        ref={dialog}
+        data-slot="artifact-pdf-dialog"
+        aria-label={props.filename}
+        onCancel={(event) => {
+          event.preventDefault()
+          toggleExpanded()
+        }}
+      />
+    </div>
   )
 }
