@@ -1,0 +1,28 @@
+[data-slot="artifact-pdf"] {
+  position: static;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: var(--v2-background-bg-base);
+
+  .pdfViewer.removePageBorders .page {
+    margin-inline: auto;
+    margin-bottom: 8px;
+  }
+}
+
+[data-slot="artifact-pdf"]:modal {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}

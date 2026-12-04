@@ -3,6 +3,14 @@ import en from "./en"
 type Keys = keyof typeof en
 
 export const dict = {
+  "file.view.pdf.expand": "全屏",
+  "file.view.pdf.collapse": "退出全屏",
+  "file.view.pdf.download": "下载 PDF",
+  "file.view.pdf.page": "{{page}} / {{total}}",
+  "file.view.pdf.error": "无法预览此 PDF。",
+  "file.view.pdf.password": "此 PDF 需要密码才能打开。",
+  "file.view.pdf.invalidPassword": "密码不正确，请重试。",
+  "file.view.pdf.unlock": "解锁",
   "settings.about.ikanbanDescription": "面向 OpenCode V2 的独立前端。",
   "settings.about.ikanbanRepository": "源代码",
   "settings.about.ikanbanIssues": "反馈问题",

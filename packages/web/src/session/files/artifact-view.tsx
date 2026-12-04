@@ -19,6 +19,7 @@ import {
 } from "@/workspaces/files/artifact"
 import { useArtifactOpener } from "@/session/files/open-artifact"
 import { formatBytes } from "@/workspaces/files/size"
+import { ArtifactPdf } from "./artifact-pdf"
 import "./artifact-view.css"
 
 type ArtifactMode = "preview" | "source"
@@ -119,8 +120,11 @@ export function ArtifactView(props: {
           <Match when={kind() === "audio"}>
             <ArtifactAudio path={props.path} content={props.content} {...media} />
           </Match>
-          <Match when={kind() === "pdf" || kind() === "html"}>
-            <ArtifactFrame path={props.path} content={props.content} kind={kind() === "pdf" ? "pdf" : "html"} />
+          <Match when={kind() === "pdf"}>
+            <ArtifactPdf filename={getFilename(props.path)} content={props.content} />
+          </Match>
+          <Match when={kind() === "html"}>
+            <ArtifactFrame path={props.path} content={props.content} />
           </Match>
           <Match when={kind() === "font"}>
             <ArtifactFont path={props.path} content={props.content} />
@@ -292,18 +296,15 @@ function ArtifactAudio(props: MediaProps) {
   )
 }
 
-function ArtifactFrame(props: { path: string; content: FileContent; kind: "pdf" | "html" }) {
+function ArtifactFrame(props: { path: string; content: FileContent }) {
   const url = createBlobUrl(() => props.content)
-  // PDF Open Parameters: start with the thumbnail pane closed and the page fitted to the pane width.
-  const src = () => (props.kind === "pdf" ? `${url()}#navpanes=0&view=FitH` : url())
   return (
     <iframe
       class="block h-full w-full flex-1 border-0 bg-white"
       title={getFilename(props.path)}
-      src={src()}
-      // The PDF viewer is Chromium's own and does not run in a sandboxed frame. HTML runs as an
-      // opaque origin: no app storage, cookies, or credentialed requests reach it.
-      sandbox={props.kind === "html" ? "allow-scripts allow-popups allow-forms allow-modals" : undefined}
+      src={url()}
+      // HTML runs as an opaque origin: no app storage, cookies, or credentialed requests reach it.
+      sandbox="allow-scripts allow-popups allow-forms allow-modals"
       referrerPolicy="no-referrer"
     />
   )
