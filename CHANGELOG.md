@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.6.19] - 2026-12-04
+
+- Web: Fixed inline PDF previews so they stay in the file panel instead of opening a dialog. (@isomoes) [765d7cd](https://github.com/isomoes/ikanban/commit/765d7cdfa330613a0387fb612c0e3e9cbe814514)
+- Docs: Added a summary of changes from v0.6.2 to v0.6.18. (@isomoes) [7818db8](https://github.com/isomoes/ikanban/commit/7818db8400619239098a7ba31560547d390fb77f)
+
 ## [0.6.18] - 2026-12-04
 
 - Web: Fixed mobile PDF previews so all pages are available. (@isomoes) [a8667b3](https://github.com/isomoes/ikanban/commit/a8667b3a2653ae30297da621e39cf0d5e673524c)
