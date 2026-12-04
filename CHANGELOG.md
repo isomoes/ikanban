@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.6.18] - 2026-12-04
+
+- Web: Fixed mobile PDF previews so all pages are available. (@isomoes) [a8667b3](https://github.com/isomoes/ikanban/commit/a8667b3a2653ae30297da621e39cf0d5e673524c)
+
 ## [0.6.17] - 2026-11-26
 
 - Web: Added keyboard-accessible tabs for previewing session artifacts. (@isomoes) [762e92a](https://github.com/isomoes/ikanban/commit/762e92a1cb123e865253b79728c0ce33378aedc7)
