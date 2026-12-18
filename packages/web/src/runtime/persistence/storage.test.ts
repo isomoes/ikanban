@@ -81,6 +81,40 @@ beforeEach(() => {
   })
 })
 
+test("reloading a browser tab restores its server and open sessions independently", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage")
+  const first = new MemoryStorage()
+  const second = new MemoryStorage()
+  const load = (tab: Storage) => {
+    Object.defineProperty(globalThis, "sessionStorage", { value: tab, configurable: true })
+    const schema = Persistence.struct({ value: Schema.String })
+    const [home, setHome] = persisted(Persist.tab("home"), schema, { value: "default" })
+    const [tabs, setTabs] = persisted(Persist.window("test.sessions"), schema, { value: "" })
+    return {
+      snapshot: () => [home.value, tabs.value],
+      save(server: string, session: string) {
+        setHome("value", server)
+        setTabs("value", session)
+        flushPersisted()
+      },
+    }
+  }
+  try {
+    renderToString(() => {
+      load(first).save("A", "a1")
+      const other = load(second)
+      expect(other.snapshot()).toEqual(["default", "a1"])
+      other.save("B", "b1")
+      expect(load(first).snapshot()).toEqual(["A", "a1"])
+      expect(load(second).snapshot()).toEqual(["B", "b1"])
+      return ""
+    })
+  } finally {
+    if (original) Object.defineProperty(globalThis, "sessionStorage", original)
+    else Reflect.deleteProperty(globalThis, "sessionStorage")
+  }
+})
+
 describe("persist localStorage resilience", () => {
   test("does not cache values as persisted when quota write and eviction fail", () => {
     const storageApi = persistTesting.localStorageWithPrefix("ikanban.v2.quota.scope")

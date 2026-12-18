@@ -22,18 +22,18 @@ export function HomeSessionRow(
 ) {
   const title = createMemo(() => sessionLabel(props.record.session))
   const showProjectName = () => props.showProjectName && props.record.projectName
-  const sessionID = () => props.record.session.id
-  const menu = () => (props.rowUI.menu?.id === sessionID() ? props.rowUI.menu : undefined)
-  const editor = () => (props.rowUI.editor?.id === sessionID() ? props.rowUI.editor : undefined)
+  const rowKey = () => props.record.key
+  const menu = () => (props.rowUI.menu?.id === rowKey() ? props.rowUI.menu : undefined)
+  const editor = () => (props.rowUI.editor?.id === rowKey() ? props.rowUI.editor : undefined)
   let longPressTimer: ReturnType<typeof setTimeout> | undefined
   let longPressStart: { x: number; y: number } | undefined
   let suppressClick = false
   let menuInteractedOutside = false
 
-  // Focus targets are looked up by session ID: session store updates recreate
+  // Focus targets are looked up by server and session ID: store updates recreate
   // row components, so instance refs can point at detached nodes by the time
   // deferred focus runs.
-  const rowSelector = () => `[data-component="home-session-row-container"][data-session-id="${sessionID()}"]`
+  const rowSelector = () => `[data-component="home-session-row-container"][data-row-key="${rowKey()}"]`
   const rowButton = () =>
     document.querySelector<HTMLButtonElement>(`${rowSelector()} [data-component="home-session-row"]`)
   const renameInput = () =>
@@ -48,11 +48,11 @@ export function HomeSessionRow(
 
   const openMenu = (element: HTMLElement, clientX: number, clientY: number) => {
     const bounds = element.getBoundingClientRect()
-    props.setRowUI("menu", { id: sessionID(), x: clientX - bounds.left, y: clientY - bounds.top })
+    props.setRowUI("menu", { id: rowKey(), x: clientX - bounds.left, y: clientY - bounds.top })
   }
 
   const openEditor = () => {
-    props.setRowUI("editor", { id: sessionID(), draft: title(), renaming: false })
+    props.setRowUI("editor", { id: rowKey(), draft: title(), renaming: false })
     requestAnimationFrame(() => {
       const input = renameInput()
       input?.focus()
@@ -61,18 +61,18 @@ export function HomeSessionRow(
   }
   const closeEditor = () => {
     if (editor()?.renaming) return
-    props.setRowUI("editor", (value) => (value?.id === sessionID() ? undefined : value))
+    props.setRowUI("editor", (value) => (value?.id === rowKey() ? undefined : value))
   }
   const saveEditor = async () => {
     const current = editor()
     if (!current || current.renaming) return
     props.setRowUI("editor", { ...current, renaming: true })
-    const saved = await props.onRenameSession(props.server, props.record.session, current.draft)
+    const saved = await props.onRenameSession(props.record.server, props.record.session, current.draft)
     // Disabling the input during the request drops focus to the body; restore
     // it unless the user focused another control while the rename was pending.
     const restore = document.activeElement === document.body || document.activeElement === renameInput()
     props.setRowUI("editor", (value) => {
-      if (value?.id !== sessionID()) return value
+      if (value?.id !== rowKey()) return value
       return saved ? undefined : { ...value, renaming: false }
     })
     if (!restore) return
@@ -90,6 +90,7 @@ export function HomeSessionRow(
       data-component="home-session-row-container"
       data-project-name={!!showProjectName()}
       data-session-id={props.record.session.id}
+      data-row-key={rowKey()}
       class="group/session relative flex h-10 min-w-0 items-center rounded-[6px] outline-none focus:outline-none focus-visible:outline-none"
       onContextMenu={(event) => {
         // While renaming, keep the native menu so paste and spelling work.
@@ -121,7 +122,7 @@ export function HomeSessionRow(
                 style={{ "--inline-input-shadow": "none", "text-align": "start" }}
                 onInput={(event) => {
                   const draft = event.currentTarget.value
-                  props.setRowUI("editor", (value) => (value?.id === sessionID() ? { ...value, draft } : value))
+                  props.setRowUI("editor", (value) => (value?.id === rowKey() ? { ...value, draft } : value))
                 }}
                 onKeyDown={(event) => {
                   event.stopPropagation()
@@ -205,12 +206,12 @@ export function HomeSessionRow(
                 return
               }
             }
-            props.onOpenSession(props.record.session, { background: isBackgroundOpen(event) })
+            props.onOpenSession(props.record, { background: isBackgroundOpen(event) })
           }}
           onAuxClick={(event) => {
             if (!isBackgroundOpen(event)) return
             event.preventDefault()
-            props.onOpenSession(props.record.session, { background: true })
+            props.onOpenSession(props.record, { background: true })
           }}
         >
           <HomeSessionLeadingController server={props.server} isOpenTab={props.isOpenTab} record={props.record} />
@@ -229,7 +230,7 @@ export function HomeSessionRow(
         open={!!menu()}
         onOpenChange={(open) => {
           if (open) return
-          props.setRowUI("menu", (value) => (value?.id === sessionID() ? undefined : value))
+          props.setRowUI("menu", (value) => (value?.id === rowKey() ? undefined : value))
         }}
       >
         <Menu.Trigger
@@ -257,11 +258,11 @@ export function HomeSessionRow(
             }}
           >
             <Menu.Item onSelect={openEditor}>{props.language.t("common.rename")}</Menu.Item>
-            <Menu.Item onSelect={() => void props.onExportSession(props.server, props.record.session)}>
+            <Menu.Item onSelect={() => void props.onExportSession(props.record.server, props.record.session)}>
               {props.language.t("common.export")}…
             </Menu.Item>
             <Menu.Separator />
-            <Menu.Item onSelect={() => props.onDeleteSession(props.server, props.record.session)}>
+            <Menu.Item onSelect={() => props.onDeleteSession(props.record.server, props.record.session)}>
               {props.language.t("common.delete")}…
             </Menu.Item>
           </Menu.Content>
@@ -284,7 +285,7 @@ export function HomeSessionRow(
               onClick={(event) => {
                 event.preventDefault()
                 event.stopPropagation()
-                void props.onArchiveSession(props.record.session)
+                void props.onArchiveSession(props.record)
               }}
             />
           </Tooltip>

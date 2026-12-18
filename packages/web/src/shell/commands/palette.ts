@@ -9,7 +9,6 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useLayout, type LocalProject } from "@/shell/state/layout"
 import { ServerConnection } from "@/runtime/server/registry"
-import { useServerSDK } from "@/runtime/server/client"
 import { useTabs } from "@/shell/tabs/tabs"
 import { displayName, projectForSession } from "@/shell/layout/helpers"
 import { createSessionTabs } from "@/session/helpers"
@@ -87,15 +86,47 @@ export function createCommandPaletteFileOpener(onOpenFile?: (path: string) => vo
   }
 }
 
+export function createPaletteSessions(preferred: ServerConnection.Key) {
+  const global = useGlobal()
+  const language = useLanguage()
+  const tabs = useTabs()
+  const sources = global.servers
+    .list()
+    .slice()
+    .sort((a, b) => Number(ServerConnection.key(b) === preferred) - Number(ServerConnection.key(a) === preferred))
+    .map((conn) => {
+      const server = ServerConnection.key(conn)
+      const ctx = global.ensureServerCtx(conn)
+      return createServerSessionEntries({
+        server,
+        opened: ctx.projects.list,
+        stored: () => ctx.sync.data.project,
+        load: (search, signal) => ctx.sdk.api.session.list({ parentID: null, search, limit: 50 }, { signal }),
+        get: (sessionID, signal) => ctx.sdk.api.session.get({ sessionID }, { signal }),
+        untitled: () => language.t("command.session.new"),
+        category: () => language.t("command.category.session"),
+      })
+    })
+  function select(item: CommandPaletteEntry) {
+    if (!item.sessionID || !item.server) return
+    const conn = global.servers.list().find((candidate) => ServerConnection.key(candidate) === item.server)
+    if (!conn) return
+    const directory = item.project?.worktree ?? item.directory
+    if (directory) {
+      const projects = global.ensureServerCtx(conn).projects
+      projects.open(directory)
+      projects.touch(directory)
+    }
+    tabs.select(tabs.addSessionTab({ server: item.server, sessionId: item.sessionID }))
+  }
+  return { sources, select }
+}
+
 export function createCommandPaletteModel(props: { filesOnly?: () => boolean; onOpenFile?: (path: string) => void }) {
   const command = useCommand()
-  const global = useGlobal()
   const language = useLanguage()
   const file = useFile()
   const dialog = useDialog()
-  const serverSDK = useServerSDK()
-  const serverCtx = global.ensureServerCtx(serverSDK.server)
-  const appTabs = useTabs()
   const { tabs: sessionTabs } = useSessionLayout()
   const openFile = createCommandPaletteFileOpener(props.onOpenFile)
   const state = { cleanup: undefined as (() => void) | void, committed: false }
@@ -151,15 +182,7 @@ export function createCommandPaletteModel(props: { filesOnly?: () => boolean; on
       .map((path) => createCommandPaletteFileEntry(path, category))
   })
 
-  const sessions = createServerSessionEntries({
-    server: ServerConnection.key(serverSDK.server),
-    opened: serverCtx.projects.list,
-    stored: () => serverCtx.sync.data.project,
-    load: (search, signal) => serverSDK.api.session.list({ parentID: null, search, limit: 50 }, { signal }),
-    get: (sessionID, signal) => serverSDK.api.session.get({ sessionID }, { signal }),
-    untitled: () => language.t("command.session.new"),
-    category: () => language.t("command.category.session"),
-  })
+  const sessions = createPaletteSessions(useServer().key)
 
   const highlight = (item: CommandPaletteEntry | undefined) => {
     state.cleanup?.()
@@ -177,20 +200,7 @@ export function createCommandPaletteModel(props: { filesOnly?: () => boolean; on
       void item.option?.onSelect?.("palette")
       return
     }
-    if (item.type === "session") {
-      if (!item.sessionID || !item.server) return
-      const directory = item.project?.worktree ?? item.directory
-      if (directory) {
-        serverCtx.projects.open(directory)
-        serverCtx.projects.touch(directory)
-      }
-      const tab = appTabs.addSessionTab({
-        server: item.server,
-        sessionId: item.sessionID,
-      })
-      appTabs.select(tab)
-      return
-    }
+    if (item.type === "session") return sessions.select(item)
     if (!item.path) return
     openFile(item.path)
   }

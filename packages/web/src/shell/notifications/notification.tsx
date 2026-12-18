@@ -1,6 +1,7 @@
 import { createStore, reconcile } from "solid-js/store"
 import { Schema } from "effect"
 import { SessionError } from "@opencode/schema/session-error"
+import { getFilename } from "@opencode/util/path"
 import { type Accessor, batch, createEffect, createMemo, createRoot, getOwner, onCleanup } from "solid-js"
 import { createSimpleContext } from "@ikanban/ui/context"
 import type { ServerSDK } from "@/runtime/server/client"
@@ -127,6 +128,12 @@ export function createServerNotificationState(input: {
   const language = useLanguage()
   const tabs = useTabs()
   const empty: Notification[] = []
+  const servers = useServers()
+  const notificationTitle = (title: string, directory?: string) => {
+    const label = servers.label(input.key)
+    if (!label) return title
+    return [label, directory && getFilename(directory), title].filter(Boolean).join(" · ")
+  }
 
   const [store, setStore, _, ready] = persisted(
     Persist.serverGlobal(input.sdk.scope, "notification"),
@@ -243,8 +250,10 @@ export function createServerNotificationState(input: {
 
       if (settings.notifications.agent()) {
         void input.coordinator.system(`${input.key}\0${eventID}`, () =>
-          platform.notify(language.t("notification.session.responseReady.title"), session.title ?? sessionID, () =>
-            openNotificationSession(tabs, input.key, sessionID),
+          platform.notify(
+            notificationTitle(language.t("notification.session.responseReady.title"), session.location.directory),
+            session.title ?? sessionID,
+            () => openNotificationSession(tabs, input.key, sessionID),
           ),
         )
       }
@@ -273,8 +282,10 @@ export function createServerNotificationState(input: {
         (typeof error === "string" ? error : language.t("notification.session.error.fallbackDescription"))
       if (settings.notifications.errors()) {
         void input.coordinator.system(`${input.key}\0${eventID}`, () =>
-          platform.notify(language.t("notification.session.error.title"), description, () =>
-            openNotificationSession(tabs, input.key, sessionID),
+          platform.notify(
+            notificationTitle(language.t("notification.session.error.title"), session?.location.directory),
+            description,
+            () => openNotificationSession(tabs, input.key, sessionID),
           ),
         )
       }

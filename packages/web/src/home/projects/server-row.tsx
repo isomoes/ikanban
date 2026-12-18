@@ -1,27 +1,21 @@
-import { onCleanup, Show } from "solid-js"
+import { Show } from "solid-js"
+import { base64Encode } from "@opencode/util/encode"
+import { appHref } from "@/shell/routes/base"
 import { Icon } from "@ikanban/ui/icon"
 import { IconButton } from "@ikanban/ui/icon-button"
 import { Tooltip } from "@ikanban/ui/tooltip"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, serverName } from "@/runtime/server/registry"
 import type { ServerHealth } from "@/runtime/server/health"
-import { ServerRowMenuView, serverMenuLabels } from "@/servers/registry/row-menu"
 import { ServerHealthIndicator } from "@/servers/registry/row"
+import { ServerBadge } from "@/servers/registry/badge"
 import { HomeProjectNavButton } from "./nav-parts"
-import { serverContextMenuID, type HomeProjectsContextMenuProps, type HomeProjectsViewProps } from "./view-types"
+import type { HomeProjectsViewProps } from "./view-types"
 
 export function HomeServerRow(props: {
   language: HomeProjectsViewProps["language"]
   projectsForServer: HomeProjectsViewProps["projectsForServer"]
-  contextMenuOpen: HomeProjectsContextMenuProps["contextMenuOpen"]
-  canDefaultServer: HomeProjectsViewProps["canDefaultServer"]
-  defaultServerKey: HomeProjectsViewProps["defaultServerKey"]
   onFocusServer: HomeProjectsViewProps["onFocusServer"]
   onToggleCollapsed: HomeProjectsViewProps["onToggleCollapsed"]
-  onEditServer: HomeProjectsViewProps["onEditServer"]
-  onSetDefaultServer: HomeProjectsViewProps["onSetDefaultServer"]
-  canRemoveServer: HomeProjectsViewProps["canRemoveServer"]
-  onRemoveServer: HomeProjectsViewProps["onRemoveServer"]
-  onSetContextMenuOpen: HomeProjectsContextMenuProps["onSetContextMenuOpen"]
   onChooseProject: HomeProjectsViewProps["onChooseProject"]
   server: ServerConnection.Http
   selected: boolean
@@ -30,11 +24,8 @@ export function HomeServerRow(props: {
 }) {
   const healthy = () => !!props.health?.healthy
   const canToggle = () => healthy() && props.projectsForServer(props.server).length > 0
-  const contextMenuID = () => serverContextMenuID(props.server)
-  onCleanup(() => {
-    const id = contextMenuID()
-    if (props.contextMenuOpen(id)) props.onSetContextMenuOpen(id, false)
-  })
+  const toggleLabel = () =>
+    `${props.language.t(props.collapsed ? "home.server.expand" : "home.server.collapse")}: ${serverName(props.server)}`
   return (
     <div
       class="group/server relative flex h-7 w-full min-w-0 items-center rounded-[6px]"
@@ -42,45 +33,34 @@ export function HomeServerRow(props: {
       data-dimmed={!healthy()}
       data-selected={props.selected ? "" : undefined}
     >
+      <button
+        type="button"
+        data-action="home-server-collapse"
+        class="inline-flex size-7 shrink-0 items-center justify-center rounded-[4px] text-v2-icon-icon-muted enabled:hover:text-v2-icon-icon-base focus-visible:outline-2 focus-visible:outline-offset-[-2px] disabled:opacity-40"
+        aria-label={toggleLabel()}
+        title={toggleLabel()}
+        disabled={!canToggle()}
+        aria-expanded={canToggle() ? !props.collapsed : undefined}
+        onClick={() => props.onToggleCollapsed(props.server)}
+      >
+        <Icon
+          name="chevron-down"
+          size="small"
+          class="transition-transform duration-150 ease-in-out"
+          style={{ transform: `rotate(${props.collapsed || !canToggle() ? -90 : 0}deg)` }}
+        />
+      </button>
       <HomeProjectNavButton
         type="button"
+        class="flex-1 ps-0"
         data-selected={props.selected ? "" : undefined}
         disabled={!healthy()}
         onClick={() => props.onFocusServer(props.server)}
       >
-        <span
-          data-action="home-server-collapse"
-          class={`
-          -ml-0.5 -mr-1.5 inline-flex size-5 shrink-0 items-center justify-center
-          rounded-[4px] text-v2-icon-icon-muted
-        `}
-          classList={{
-            "hover:bg-v2-overlay-simple-overlay-hover": canToggle(),
-            "cursor-default opacity-40": !canToggle(),
-          }}
-          aria-label={
-            props.collapsed ? props.language.t("home.server.expand") : props.language.t("home.server.collapse")
-          }
-          aria-disabled={!canToggle()}
-          aria-expanded={canToggle() ? !props.collapsed : undefined}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            if (!canToggle()) return
-            props.onToggleCollapsed(props.server)
-          }}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          <Icon
-            name="chevron-down"
-            size="small"
-            class="transition-transform duration-150 ease-in-out"
-            style={{ transform: `rotate(${props.collapsed || !canToggle() ? -90 : 0}deg)` }}
-          />
-        </span>
         <div class="flex size-4 shrink-0 items-center justify-center -mr-0.5">
           <ServerHealthIndicator health={props.health} />
         </div>
+        <ServerBadge server={ServerConnection.key(props.server)} />
         <span
           data-slot="home-row-label"
           class="flex min-w-0 flex-1 items-center gap-1"
@@ -107,23 +87,19 @@ export function HomeServerRow(props: {
         data-slot="home-row-actions"
         class={`
         hover-reveal absolute bottom-0 right-1 top-0 flex items-center gap-1 rounded-r-[6px] pl-2
-        group-hover/server:opacity-100 focus-within:opacity-100 data-[menu=true]:opacity-100
+        group-hover/server:opacity-100 focus-within:opacity-100
       `}
-        data-menu={props.contextMenuOpen(contextMenuID())}
       >
-        <ServerRowMenuView
-          server={props.server}
-          labels={serverMenuLabels(props.language)}
-          canDefault={props.canDefaultServer}
-          isDefault={props.defaultServerKey === ServerConnection.key(props.server)}
-          canRemove={props.canRemoveServer(props.server)}
-          onEdit={props.onEditServer}
-          onSetDefault={() => props.onSetDefaultServer(props.server)}
-          onRemoveDefault={() => props.onSetDefaultServer(undefined)}
-          onRemove={() => props.onRemoveServer(props.server)}
-          open={props.contextMenuOpen(contextMenuID())}
-          onOpenChange={(open) => props.onSetContextMenuOpen(contextMenuID(), open)}
-        />
+        <a
+          class="flex size-5 items-center justify-center rounded-[4px] text-v2-icon-icon-muted hover:bg-v2-overlay-simple-overlay-hover"
+          href={appHref(`/?server=${encodeURIComponent(base64Encode(ServerConnection.key(props.server)))}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={props.language.t("dialog.server.openTab")}
+          aria-label={props.language.t("dialog.server.openTab")}
+        >
+          <Icon name="arrow-up-right" size="small" />
+        </a>
         <Tooltip class="flex shrink-0 items-center" placement="bottom" value={props.language.t("home.project.add")}>
           <IconButton
             data-action="home-add-project"

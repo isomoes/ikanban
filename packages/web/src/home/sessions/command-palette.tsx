@@ -1,39 +1,25 @@
 import { useDialog } from "@ikanban/ui/context/dialog"
 import { createMemo, onCleanup } from "solid-js"
 import { commandPaletteOptions, useCommand } from "@/shell/commands/command"
-import { useGlobal } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection } from "@/runtime/server/registry"
 import {
   createCommandPaletteCommandEntry,
-  createServerSessionEntries,
+  createPaletteSessions,
   type CommandPaletteEntry,
 } from "@/shell/commands/palette"
 import { CommandPaletteView, matchesCommandPaletteEntry } from "@/shell/commands/dialog"
 
-export function HomeCommandPalette(props: {
-  server: ServerConnection.Http
-  onSelectSession: (entry: CommandPaletteEntry) => void
-}) {
+export function HomeCommandPalette(props: { server: ServerConnection.Http }) {
   const command = useCommand()
   const dialog = useDialog()
-  const global = useGlobal()
   const language = useLanguage()
-  const server = global.ensureServerCtx(props.server)
   const state = { cleanup: undefined as (() => void) | void, committed: false }
   const commandEntries = createMemo(() => {
     const category = language.t("palette.group.commands")
     return commandPaletteOptions(command.options).map((option) => createCommandPaletteCommandEntry(option, category))
   })
-  const sessions = createServerSessionEntries({
-    server: ServerConnection.key(props.server),
-    opened: server.projects.list,
-    stored: () => server.sync.data.project,
-    load: (search, signal) => server.sdk.api.session.list({ parentID: null, search, limit: 50 }, { signal }),
-    get: (sessionID, signal) => server.sdk.api.session.get({ sessionID }, { signal }),
-    untitled: () => language.t("command.session.new"),
-    category: () => language.t("command.category.session"),
-  })
+  const sessions = createPaletteSessions(ServerConnection.key(props.server))
 
   const highlight = (item: CommandPaletteEntry | undefined) => {
     state.cleanup?.()
@@ -50,7 +36,7 @@ export function HomeCommandPalette(props: {
       void item.option?.onSelect?.("palette")
       return
     }
-    if (item.type === "session") props.onSelectSession(item)
+    if (item.type === "session") sessions.select(item)
   }
   const items = (query: string) => {
     if (!query) return commandEntries().slice(0, 5)
@@ -66,7 +52,7 @@ export function HomeCommandPalette(props: {
     <CommandPaletteView
       placeholder={language.t("palette.search.placeholder.home")}
       items={items}
-      sources={[sessions]}
+      sources={sessions.sources}
       highlight={highlight}
       select={select}
       close={() => dialog.close()}

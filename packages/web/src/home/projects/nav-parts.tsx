@@ -8,6 +8,7 @@ export function HomeProjectNavButton(props: JSX.ButtonHTMLAttributes<HTMLButtonE
   return (
     <button
       {...rest}
+      data-home-nav
       class={`
         flex h-7 min-w-0 w-full shrink-0 cursor-default items-center gap-2 rounded-[6px] bg-transparent px-1.5 text-left
         text-v2-text-text-muted [font-weight:440] transition-[background-color,color,box-shadow] duration-[120ms] ease-in-out

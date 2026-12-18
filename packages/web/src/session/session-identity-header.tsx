@@ -10,6 +10,7 @@ import { createMemo, Show, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useServer } from "@/runtime/server/current"
 import { ServerConnection } from "@/runtime/server/registry"
+import { ServerBadge } from "@/servers/registry/badge"
 import { useLanguage } from "@/runtime/i18n/language"
 import { displayName, getProjectAvatarSource, projectForSession } from "@/shell/layout/helpers"
 import { getProjectAvatarVariant, useLayout, type LocalProject } from "@/shell/state/layout"
@@ -262,6 +263,7 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
         <div class="flex h-12 w-full items-center justify-between gap-2">
           <div class="flex min-w-0 flex-1 items-center gap-1">
             <div class="flex min-w-0 w-full flex-1 items-center gap-0.5">
+              <ServerBadge server={server.key} />
               <SessionProjectMenu
                 project={project()}
                 directory={directory()}

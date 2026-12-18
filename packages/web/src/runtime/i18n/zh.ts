@@ -373,6 +373,7 @@ export const dict = {
   "dialog.directory.readError": "无法读取此文件夹",
 
   "dialog.server.title": "服务器",
+  "dialog.server.openTab": "在新标签页打开服务器",
   "dialog.server.description": "切换此应用连接的 OpenCode 服务器。",
   "dialog.server.search.placeholder": "搜索服务器",
   "dialog.server.empty": "暂无服务器",
@@ -529,6 +530,8 @@ export const dict = {
   "home.empty.description": "通过打开本地项目开始使用",
   "home.title": "主页",
   "home.projects": "项目",
+  "home.projects.all": "全部项目",
+  "home.servers.all": "全部服务器",
   "home.project.add": "添加项目",
   "home.recentlyClosed": "最近关闭",
   "home.server.collapse": "折叠服务器项目",

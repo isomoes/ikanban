@@ -21,7 +21,7 @@ type PersistTarget = {
   draft?: boolean
   sync?: boolean
   storage?: string
-  scope?: "window"
+  scope?: "window" | "tab"
   workspaceStorageAliases?: string[]
   previousKey?: string
   key: string
@@ -273,6 +273,44 @@ function windowStorage(windowID: string) {
   return `${WINDOW_STORAGE}.${safe}.dat`
 }
 
+// A fresh window can restore the previous tab strip. After that, reloads must
+// restore this window's own snapshot, even if another window edited its tabs.
+function tabStorage(prefix: string, fallback?: SyncStorage): SyncStorage {
+  return {
+    getItem(key) {
+      try {
+        const saved = sessionStorage.getItem(prefix + key)
+        if (saved !== null) return saved || null
+      } catch {
+        return fallback?.getItem(key) ?? null
+      }
+      const initial = fallback?.getItem(key) ?? null
+      try {
+        sessionStorage.setItem(prefix + key, initial ?? "")
+      } catch {
+        // Storage may be disabled or full.
+      }
+      return initial
+    },
+    setItem(key, value) {
+      fallback?.setItem(key, value)
+      try {
+        sessionStorage.setItem(prefix + key, value)
+      } catch {
+        // Keep the live selection in memory.
+      }
+    },
+    removeItem(key) {
+      fallback?.removeItem(key)
+      try {
+        sessionStorage.removeItem(prefix + key)
+      } catch {
+        // Storage may be disabled.
+      }
+    },
+  }
+}
+
 function workspaceStorageAliases(dir: string) {
   const storage = workspaceStorage(pathKey(dir))
   const result = new Set<string>()
@@ -367,6 +405,9 @@ export const Persist = {
   window(key: string): PersistTarget {
     return { scope: "window", key }
   },
+  tab(key: string): PersistTarget {
+    return { scope: "tab", storage: "ikanban.v2.tab", key }
+  },
   draft(draftID: string, key: string): PersistTarget {
     return { storage: draftStorage(draftID), key: `draft:${key}` }
   },
@@ -458,7 +499,9 @@ export function persisted<S extends Schema.ConstraintCodec<object, unknown>>(
         removeItem: (key: string) => draft.removeItem(prefix + key),
       } satisfies AsyncStorage
     }
+    if (config.scope === "tab") return tabStorage(prefix)
     if (!config.storage) return localStorageDirect()
+    if (config.scope === "window") return tabStorage(prefix, localStorageWithPrefix(config.storage))
     return localStorageWithPrefix(config.storage)
   })()
 

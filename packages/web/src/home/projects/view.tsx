@@ -34,14 +34,14 @@ export function HomeProjectsView(props: HomeProjectsViewProps) {
         <Popover.Trigger
           data-component="home-projects-dropdown"
           aria-label={props.language.t("home.projects")}
-          class="flex h-10 w-full min-w-0 items-center gap-2 rounded-[6px] bg-v2-background-bg-base px-1.5 text-start text-v2-text-text-base outline-none hover:bg-v2-background-bg-layer-01"
+          class="flex h-11 w-full min-w-0 items-center gap-2 rounded-[6px] bg-v2-background-bg-base px-1.5 text-start text-v2-text-text-base outline-none hover:bg-v2-background-bg-layer-01"
         >
           <Show when={selected()} fallback={<Icon name="folder" size="small" />}>
             {(project) => <HomeProjectAvatar project={project()} />}
           </Show>
           <span class="flex min-w-0 flex-1 flex-col leading-[var(--line-height-compact)]">
             <bdi class="truncate">
-              <Show when={selected()} fallback={props.language.t("home.projects.all")}>
+              <Show when={selected()} fallback={props.language.t(server() ? "home.projects.all" : "home.servers.all")}>
                 {(project) => displayName(project())}
               </Show>
             </bdi>
@@ -59,10 +59,15 @@ export function HomeProjectsView(props: HomeProjectsViewProps) {
           <Popover.Content
             aria-label={props.language.t("home.projects")}
             dir={props.language.direction()}
+            style={{ "max-width": "var(--kb-popper-anchor-width)" }}
             class="z-50 max-h-[min(70dvh,var(--kb-popper-content-available-height))] overflow-hidden rounded-[10px] bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-floating)] outline-none data-[expanded]:animate-in data-[expanded]:fade-in data-[expanded]:slide-in-from-top-2 duration-150 ease-out motion-reduce:animate-none"
           >
             <HomeProjectsPanel
               {...props}
+              onShowAll={() => {
+                props.onShowAll()
+                setState("open", false)
+              }}
               onSelectProject={(server, directory) => {
                 props.onSelectProject(server, directory)
                 setState("open", false)
@@ -174,6 +179,14 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
           }
         >
           <div class={`flex min-w-0 flex-col ${props.dropdown ? "gap-1" : "gap-4 pr-3"}`}>
+            <HomeProjectNavButton
+              type="button"
+              data-selected={!props.selection.server ? "" : undefined}
+              onClick={props.onShowAll}
+            >
+              <Icon name="grid-plus" size="small" />
+              <span class={HOME_PROJECT_NAV_LABEL}>{props.language.t("home.servers.all")}</span>
+            </HomeProjectNavButton>
             <For each={props.servers}>
               {(item) => {
                 const projects = () => props.projectsForServer(item)
@@ -185,7 +198,6 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
                     <HomeServerRow
                       server={item}
                       {...props}
-                      {...contextMenuProps}
                       selected={props.selection.server === ServerConnection.key(item) && !props.selection.directory}
                       collapsed={collapsed()}
                       health={props.serverHealth(item)}

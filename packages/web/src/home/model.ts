@@ -10,28 +10,22 @@ export function createHomeController() {
   const global = useGlobal()
   const servers = useServers()
   const tabs = useTabs()
-  const selection = layout.home.selection
+  const selection = createMemo<HomeProjectSelection>(() => {
+    const current = layout.home.selection()
+    if (!current.server && servers.list.length === 1) return { server: ServerConnection.key(servers.list[0]) }
+    return current
+  })
   const focusedServer = createMemo<ServerConnection.Http | undefined>(
-    () => servers.list.find((conn) => ServerConnection.key(conn) === selection().server) ?? servers.list[0],
+    () => servers.list.find((conn) => ServerConnection.key(conn) === selection().server),
   )
   const focusedServerCtx = useServerCtx(focusedServer)
-  const focusedSync = () => focusedServerCtx()?.sync
   const projects = createMemo(() => focusedServerCtx()?.projects.list() ?? [])
   const recentlyClosed = createMemo(() => focusedServerCtx()?.projects.recentlyClosed() ?? [])
-  const homedir = createMemo(() => focusedSync()?.data.path.home ?? "")
+  const homedir = createMemo(() => focusedServerCtx()?.sync.data.path.home ?? "")
   const selectedProject = createMemo(() => projects().find((project) => project.worktree === selection().directory))
-  const newSessionProject = createMemo(
-    () =>
-      selectedProject() ??
-      projects().find((project) => project.worktree === focusedServerCtx()?.projects.last()) ??
-      projects()[0],
-  )
 
   createEffect(() => {
-    const list = servers.list
-    if (list.some((conn) => ServerConnection.key(conn) === selection().server)) return
-    const conn = list[0]
-    if (conn) setSelection({ server: ServerConnection.key(conn) })
+    if (selection().server && !focusedServer()) setSelection({})
   })
   createEffect(() => {
     const ctx = focusedServerCtx()
@@ -57,21 +51,23 @@ export function createHomeController() {
       value: selection,
       set: setSelection,
       focusServer: (conn: ServerConnection.Http) => setSelection({ server: ServerConnection.key(conn) }),
+      all: () => setSelection({}),
     },
     server: {
       list: () => servers.list,
+      visible: () => {
+        const focused = focusedServer()
+        return focused ? [focused] : servers.list
+      },
       health: (conn: ServerConnection.Http) => global.servers.health[ServerConnection.key(conn)],
       context: (conn: ServerConnection.Http) => global.ensureServerCtx(conn),
       focused: focusedServer,
-      focusedContext: focusedServerCtx,
-      focusedSync,
     },
     project: {
       list: projects,
       recentlyClosed,
       homedir,
       selected: selectedProject,
-      newSession: newSessionProject,
       forServer: (conn: ServerConnection.Http) => global.ensureServerCtx(conn).projects.list(),
       select: (conn: ServerConnection.Http, directory: string) => {
         const key = ServerConnection.key(conn)
@@ -104,12 +100,6 @@ export function createHomeController() {
         })
         ctx.projects.touch(directory)
         setSelection({ server: ServerConnection.key(conn), directory })
-      },
-      openNewSession: () => {
-        const conn = focusedServer()
-        const project = newSessionProject()
-        if (!conn || !project) return
-        openProjectNewSession(conn, project.worktree)
       },
       openProjectNewSession,
     },

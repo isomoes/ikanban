@@ -6,6 +6,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useLayout } from "@/shell/state/layout"
 import { useComposerState } from "@/composer/persistence"
 import { useServerSDK } from "@/runtime/server/client"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useSettings } from "@/settings/model"
 import { useTerminal } from "@/session/terminal/context"
 import { showToast } from "@/shell/notifications/toast"
@@ -47,6 +48,11 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   const language = useLanguage()
   const prompt = useComposerState()
   const serverSDK = useServerSDK()
+  const servers = useServers()
+  const copiedTitle = () => {
+    const label = servers.label(ServerConnection.key(serverSDK.server))
+    return label ? `${language.t("common.copied")} · ${label}` : language.t("common.copied")
+  }
   const settings = useSettings()
   const terminal = useTerminal()
   const layout = useLayout()
@@ -126,7 +132,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       showToast({
         variant: "success",
         icon: "circle-check",
-        title: language.t("common.copied"),
+        title: copiedTitle(),
         description: sessionID,
       })
     } catch (err) {
@@ -146,7 +152,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       showToast({
         variant: "success",
         icon: "circle-check",
-        title: language.t("common.copied"),
+        title: copiedTitle(),
         description: projectID,
       })
     } catch (err) {

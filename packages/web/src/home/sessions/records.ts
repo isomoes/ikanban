@@ -1,15 +1,19 @@
 import type { SessionInfo } from "@opencode/client/promise"
+import type { ServerConnection } from "@/runtime/server/registry"
 import type { LocalProject } from "@/shell/state/layout"
 import { compareSessionTime, displayName } from "@/shell/layout/helpers"
 import { pathKey } from "@/workspaces/path-key"
 
 export type HomeSessionRecord = {
+  server: ServerConnection.Key
+  key: string
   session: SessionInfo
   project: LocalProject
   projectName: string
 }
 
 export function buildHomeSessionRecords(input: {
+  server: ServerConnection.Key
   sessions: () => SessionInfo[]
   projectDirectories: () => string[] | undefined
   projects: () => LocalProject[]
@@ -27,8 +31,14 @@ export function buildHomeSessionRecords(input: {
         worktree: session.location.directory,
         expanded: false,
       }
-      return { session, project, projectName: displayName(project) }
+      const key = `${encodeURIComponent(input.server)}:${encodeURIComponent(session.id)}`
+      return { key, server: input.server, session, project, projectName: displayName(project) }
     })
+}
+
+export function mergeServerRecords(groups: HomeSessionRecord[][]) {
+  if (groups.length === 1) return groups[0]
+  return groups.flat().sort((a, b) => compareSessionTime(a.session, b.session))
 }
 
 // Worktree inventories load on demand, so a worktree session may not match any directory yet;

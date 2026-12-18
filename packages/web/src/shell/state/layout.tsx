@@ -1,4 +1,7 @@
 import { createStore, produce, reconcile } from "solid-js/store"
+import { useLocation, useNavigate } from "@solidjs/router"
+import { decode64 } from "@/runtime/persistence/base64"
+import { appBase } from "@/shell/routes/base"
 import { batch, createEffect, createMemo, onCleanup, onMount, type Accessor } from "solid-js"
 import { createSimpleContext } from "@ikanban/ui/context"
 import { makeEventListener } from "@solid-primitives/event-listener"
@@ -18,6 +21,7 @@ import {
   DEFAULT_SESSION_WIDTH,
   DEFAULT_TERMINAL_HEIGHT,
   initialLayout,
+  homeSchema,
   layoutPersistence,
   type layoutSchema,
 } from "./schema"
@@ -76,6 +80,31 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
       layoutPersistence,
       initialLayout(servers.list[0] ? ServerConnection.key(servers.list[0]) : undefined),
     )
+    const route = useCurrentRoute()
+    const location = useLocation()
+    const navigate = useNavigate()
+    const [home, setHome] = persisted(Persist.tab("home.filter"), homeSchema, { selection: {} })
+    const search = new URLSearchParams(location.search)
+    const launch = route().type === "home" ? search.get("server") : null
+    const requested = decode64(launch ?? undefined)
+    // Only resolve registered connections; a link cannot add a backend.
+    const server = servers.list.map(ServerConnection.key).find((key) => key === requested)
+    if (server) setHome("selection", reconcile({ server }))
+    if (launch !== null) {
+      search.delete("server")
+      onMount(() => navigate(`/${search.size ? `?${search}` : ""}${location.hash}`, { replace: true }))
+    }
+    // The router normalizes "/" to the bare base, which cannot be reloaded on a directory host.
+    createEffect(() => {
+      if (!appBase || route().type !== "home") return
+      const frame = requestAnimationFrame(() => {
+        const url = new URL(window.location.href)
+        if (url.pathname !== appBase) return
+        url.pathname += "/"
+        history.replaceState(history.state, "", url)
+      })
+      onCleanup(() => cancelAnimationFrame(frame))
+    })
     const [ephemeral, setEphemeral] = createStore({
       reviewPanelSource: "other" as ReviewPanelSource,
       sessionTabPreview: {} as Record<string, string | undefined>,
@@ -196,12 +225,12 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
     })
 
     return {
-      route: useCurrentRoute(),
+      route,
       ready,
       home: {
-        selection: createMemo(() => store.home.selection),
+        selection: createMemo(() => home.selection),
         setSelection(selection: HomeProjectSelection) {
-          setStore("home", "selection", reconcile(selection))
+          setHome("selection", reconcile(selection))
         },
       },
       terminal: {

@@ -363,6 +363,7 @@ export const dict = {
   "app.server.otherServers": "Other servers",
 
   "dialog.server.title": "Servers",
+  "dialog.server.openTab": "Open server in a new tab",
   "dialog.server.description": "Switch which OpenCode server this app connects to.",
   "dialog.server.search.placeholder": "Search servers",
   "dialog.server.empty": "No servers yet",
@@ -596,6 +597,7 @@ export const dict = {
   "home.title": "Home",
   "home.projects": "Projects",
   "home.projects.all": "All projects",
+  "home.servers.all": "All servers",
   "home.project.add": "Add project",
   "home.recentlyClosed": "Recently closed",
   "home.server.collapse": "Collapse server projects",

@@ -4,6 +4,7 @@ import { ScrollView } from "@ikanban/ui/scroll-view"
 import { Icon } from "@ikanban/ui/icon"
 import { IconButton } from "@ikanban/ui/icon-button"
 import { sessionLabel } from "@/session/title"
+import { ServerBadge } from "@/servers/registry/badge"
 import { homeSessionSearchKey, type HomeSessionRecord } from "./controller"
 import { HomeSessionLeadingController, HomeSessionProjectName, HomeSessionTitle } from "./row-parts"
 import { isBackgroundOpen, type HomeSessionsViewProps } from "./view-types"
@@ -87,6 +88,7 @@ export function HomeSessionSearch(props: HomeSessionsViewProps) {
           `}
         >
           <Icon name="magnifying-glass" />
+          <Show when={props.server}>{(server) => <ServerBadge server={server()} />}</Show>
           <input
             ref={props.onSetSearchInput}
             class={`
@@ -165,6 +167,7 @@ function HomeSessionSearchResultRow(
       id={`home-session-search-option-${key()}`}
       data-key={key()}
       data-component="home-session-search-row"
+      title={props.record.session.id}
       data-project-name={!!showProjectName()}
       role="option"
       aria-selected={props.selected}

@@ -2,11 +2,14 @@ import type { Ref } from "solid-js"
 import { IconButton } from "@ikanban/ui/icon-button"
 import { Icon } from "@ikanban/ui/icon"
 import { useLanguage } from "@/runtime/i18n/language"
+import type { ServerConnection } from "@/runtime/server/registry"
+import { ServerBadge } from "@/servers/registry/badge"
 import { forwardTabRef, MIDDLE_MOUSE_BUTTON } from "./tab-gesture"
 
 export function DraftTabItem(props: {
   ref?: Ref<HTMLDivElement>
   href: string
+  server: ServerConnection.Key
   title: string
   active?: boolean
   onNavigate: () => void
@@ -68,6 +71,7 @@ export function DraftTabItem(props: {
         }}
         class="flex h-full min-w-0 flex-1 flex-row items-center gap-1.5 text-[13px] font-medium text-v2-text-text-faint group-data-[active='true']:text-v2-text-text-base [-webkit-user-drag:none]"
       >
+        <ServerBadge server={props.server} />
         <span class="flex size-4 shrink-0 items-center justify-center">
           <svg
             class="text-v2-icon-icon-muted group-data-[active='true']:text-v2-icon-icon-base"

@@ -5,6 +5,7 @@ import { Persist, persisted } from "@/runtime/persistence/storage"
 import { pathKey } from "@/workspaces/path-key"
 import { ServerScope } from "@/runtime/server/scope"
 import { ServerHttp, ServerHttpBase, ServerKey, serverState } from "./persistence"
+import { serverLabels } from "./labels"
 
 type ServerState = ReturnType<typeof serverState>["current"]["Type"]
 // Retain closed paths until reopened so settings can exclude them from the server inventory.
@@ -163,6 +164,14 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
     const allServers = createMemo((): Array<ServerConnection.Http> => {
       return resolveServerList({ stored: store.list, props: props.servers })
     })
+    const labels = createMemo(() =>
+      serverLabels(
+        allServers().map((conn) => ({
+          key: ServerConnection.key(conn),
+          name: conn.displayName || (URL.canParse(conn.http.url) ? new URL(conn.http.url).hostname : serverName(conn)),
+        })),
+      ),
+    )
 
     function add(input: ServerConnection.Http) {
       const url_ = normalizeServerUrl(input.http.url)
@@ -201,6 +210,7 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
     }
 
     return {
+      label: (key: ServerConnection.Key) => labels().get(key),
       get list() {
         return allServers()
       },

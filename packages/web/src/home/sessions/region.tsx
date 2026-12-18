@@ -10,14 +10,14 @@ export function HomeSessions(props: {
   scroll: HomeScrollController
 }) {
   return (
-    <Show when={props.sessions.session.server()}>
-      {(server) => (
+    <Show when={props.sessions.session.server() ?? true} keyed>
+      {(scope) => (
         <HomeSessionsView
           language={props.sessions.copy.language}
           groups={props.sessions.data.groups()}
           loading={props.sessions.data.loading()}
           showProjectName={props.sessions.session.showProjectName()}
-          server={server()}
+          server={typeof scope === "string" ? scope : undefined}
           canCreateSession={props.sessions.session.canCreate()}
           searchValue={props.search.query.value()}
           searchPlaceholder={props.search.query.placeholder()}

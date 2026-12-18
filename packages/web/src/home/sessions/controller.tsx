@@ -2,8 +2,8 @@ import type { SessionInfo } from "@opencode/client/promise"
 import { useDialog } from "@ikanban/ui/context/dialog"
 import { Button } from "@ikanban/ui/button"
 import { DialogFooter, DialogHeader, DialogTitleGroup, Dialog } from "@ikanban/ui/dialog"
-import { skipToken, useQuery, useQueryClient } from "@tanstack/solid-query"
-import { type Accessor, createEffect, createMemo, type JSX, startTransition, untrack } from "solid-js"
+import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import { type Accessor, createEffect, createMemo, type JSX, mapArray, startTransition, untrack } from "solid-js"
 import { notifySessionTabsRemoved } from "@/shell/titlebar/session-events"
 import { useCommand } from "@/shell/commands/command"
 import {
@@ -14,18 +14,17 @@ import {
 } from "@/home/sessions/index"
 import type { LocalProject } from "@/shell/state/layout"
 import { useLanguage } from "@/runtime/i18n/language"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { sessionHasOpenTab, useTabs } from "@/shell/tabs/tabs"
 import { errorMessage } from "@/shell/layout/helpers"
 import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
 import { removedSessionIDs } from "@/session/session-domain"
-import { pathKey } from "@/workspaces/path-key"
 import { downloadSessionExport, fetchSessionExport, sessionExportFilename } from "@/session/commands/export"
 import { sessionLabel, sessionTitle } from "@/session/title"
 import { showToast } from "@/shell/notifications/toast"
 import { archiveHomeSession } from "./archive"
 import type { HomeController } from "../model"
-import { buildHomeSessionRecords, homeProjectForSession, type HomeSessionRecord } from "./records"
+import { buildHomeSessionRecords, mergeServerRecords, type HomeSessionRecord } from "./records"
 
 export type { HomeSessionRecord } from "./records"
 
@@ -41,6 +40,7 @@ export type OpenSessionOptions = { background?: boolean }
 
 export function createHomeSessionsController(home: HomeController) {
   const tabs = useTabs()
+  const servers = useServers()
   const command = useCommand()
   const dialog = useDialog()
   const language = useLanguage()
@@ -51,55 +51,56 @@ export function createHomeSessionsController(home: HomeController) {
     const project = home.project.selected()
     return project ? directories(project) : [selected]
   })
-  const sessionLoad = useQuery(() => {
-    const ctx = home.server.focusedContext()
-    const conn = home.server.focused()
-    return {
-      queryKey: ["home-sessions", conn] as const,
-      enabled: !!ctx && ctx.sdk.connection.status() === "connected",
-      queryFn: ctx
-        ? ({ signal }) => loadHomeSessionIndex((input, options) => ctx.sdk.api.session.list(input, options), signal)
-        : skipToken,
+  const sources = mapArray(home.server.visible, (conn) => {
+    const server = ServerConnection.key(conn)
+    const ctx = home.server.context(conn)
+    const connected = () => ctx.sdk.connection.status() === "connected"
+    const sessionLoad = useQuery(() => ({
+      queryKey: [ctx.sdk.scope, "home-sessions"] as const,
+      enabled: connected(),
+      queryFn: ({ signal }) => loadHomeSessionIndex((input, options) => ctx.sdk.api.session.list(input, options), signal),
       retry: false,
       staleTime: 30_000,
       refetchOnMount: true,
       refetchOnReconnect: true,
       select: selectSessions,
+    }))
+    const indexed = createMemo(() =>
+      retainHomeSessions(
+        ctx.data.session.apply(
+          mergeHomeSessionIndex(sessionLoad.isPending ? [] : (sessionLoad.data?.() ?? []), ctx.data.session.list()),
+        ),
+        HOME_SESSION_LIMIT,
+        Date.now(),
+      ),
+    )
+    const build = (sessions: () => SessionInfo[]) =>
+      buildHomeSessionRecords({ server, sessions, projectDirectories, projects: ctx.projects.list })
+    return {
+      server,
+      ctx,
+      records: createMemo(() => build(indexed)),
+      canCreate: () => home.server.health(conn)?.healthy !== false && ctx.projects.list().length > 0,
+      loading: () => sessionLoad.isPending && home.server.health(conn)?.healthy !== false,
+      lookup: async (sessionID: string) => {
+        if (!connected()) return
+        const session = await ctx.sdk.api.session.get({ sessionID })
+        if (!session.time.archived) return build(() => [session])[0]
+      },
     }
   })
-  const indexedSessions = createMemo(() => {
-    const ctx = home.server.focusedContext()
-    const conn = home.server.focused()
-    if (!ctx || !conn) return []
-    return retainHomeSessions(
-      ctx.data.session.apply(
-        mergeHomeSessionIndex(sessionLoad.isPending ? [] : (sessionLoad.data?.() ?? []), ctx.data.session.list()),
-      ),
-      HOME_SESSION_LIMIT,
-      Date.now(),
-    )
-  })
-  const allRecords = createMemo(() =>
-    buildHomeSessionRecords({
-      sessions: indexedSessions,
-      projectDirectories,
-      projects: home.project.list,
-    }),
-  )
+  const allRecords = createMemo(() => mergeServerRecords(sources().map((source) => source.records())))
   const records = createMemo(() => allRecords().slice(0, HOME_SESSION_LIMIT))
   const groups = createMemo(() => groupSessions(records(), language))
   const prefetched = new Set<string>()
 
   createEffect(() => {
-    const ctx = home.server.focusedContext()
-    const conn = home.server.focused()
-    if (!ctx || !conn) return
     records()
       .slice(0, 2)
       .forEach((record) => {
-        const key = `${ServerConnection.key(conn)}\0${record.session.id}`
-        if (prefetched.has(key)) return
-        prefetched.add(key)
+        const ctx = sources().find((source) => source.server === record.server)?.ctx
+        if (!ctx || prefetched.has(record.key)) return
+        prefetched.add(record.key)
         void untrack(() => ctx.data.session.sync(record.session.id)).catch(() => {})
       })
   })
@@ -110,28 +111,10 @@ export function createHomeSessionsController(home: HomeController) {
       title: language.t("command.palette"),
       hidden: true,
       onSelect: async () => {
-        const conn = home.server.focused()
+        const conn = home.server.visible()[0]
         if (!conn) return
-        const ctx = home.server.focusedContext()
-        if (!ctx) return
         const { HomeCommandPalette } = await import("./command-palette")
-        void dialog.show(() => (
-          <HomeCommandPalette
-            server={conn}
-            onSelectSession={(entry) => {
-              if (!entry.sessionID || !entry.directory || !entry.server) return
-              const sessionID = entry.sessionID
-              const server = entry.server
-              const directory = entry.project?.worktree ?? entry.directory
-              ctx.projects.open(directory)
-              ctx.projects.touch(directory)
-              void startTransition(() => {
-                const tab = tabs.addSessionTab({ server, sessionId: sessionID })
-                tabs.select(tab)
-              })
-            }}
-          />
-        ))
+        void dialog.show(() => <HomeCommandPalette server={conn} />)
       },
     },
   ])
@@ -150,7 +133,7 @@ export function createHomeSessionsController(home: HomeController) {
         // record so date grouping and ordering do not go stale.
         ctx.data.session.invalidate(session.id)
         void ctx.data.session.sync(session.id).catch(() => {})
-        queryClient.setQueryData<SessionInfo[]>(["home-sessions", conn], (current) =>
+        queryClient.setQueryData<SessionInfo[]>([ctx.sdk.scope, "home-sessions"], (current) =>
           current?.map((item) => (item.id === session.id ? { ...item, title: next } : item)),
         )
         return true
@@ -210,12 +193,16 @@ export function createHomeSessionsController(home: HomeController) {
         return false
       })
       .finally(() => {
-        void queryClient.invalidateQueries({ queryKey: ["home-sessions", conn], exact: true })
+        void queryClient.invalidateQueries({ queryKey: [ctx.sdk.scope, "home-sessions"], exact: true })
       })
   }
 
   function DeleteDialog(props: { server: ServerConnection.Key; session: SessionInfo }) {
-    const name = () => sessionTitle(props.session.title) ?? language.t("command.session.new")
+    const name = () => {
+      const title = sessionTitle(props.session.title) ?? language.t("command.session.new")
+      const label = servers.label(props.server)
+      return label ? `${label} · ${title}` : title
+    }
     const confirm = async () => {
       await remove(props.server, props.session)
       dialog.close()
@@ -247,50 +234,34 @@ export function createHomeSessionsController(home: HomeController) {
     data: {
       records,
       groups,
-      loading: () => sessionLoad.isPending,
+      loading: () => !allRecords().length && sources().every((source) => source.loading()),
       searchRecords: allRecords,
     },
     session: {
       showProjectName: () => !home.project.selected(),
       server: () => home.selection.value().server,
-      canCreate: () => !!home.project.newSession(),
-      lookup: async (sessionID: string) => {
-        const ctx = home.server.focusedContext()
-        if (!ctx) return
-        const result = await ctx.sdk.api.session.get({ sessionID })
-        if (result.time.archived) return
-        return buildHomeSessionRecords({
-          sessions: () => [result],
-          projectDirectories,
-          projects: home.project.list,
-        })[0]
-      },
-      create: home.project.openNewSession,
-      open: (session: SessionInfo, options?: OpenSessionOptions) => {
-        const project = homeProjectForSession(session, home.project.list())
-        const conn = home.server.focused()
-        if (!conn) return
-        const connKey = ServerConnection.key(conn)
-        const directory = project?.worktree ?? session.location.directory
-        const ctx = home.server.focusedContext()
+      canCreate: () => sources().some((source) => source.canCreate()),
+      lookup: (sessionID: string) => sources().map((source) => source.lookup(sessionID)),
+      create: () => command.trigger("tab.new"),
+      open: (record: HomeSessionRecord, options?: OpenSessionOptions) => {
+        const { session, server, project } = record
+        const directory = project.worktree
+        const ctx = sources().find((source) => source.server === server)?.ctx
         if (!ctx) return
         if (!options?.background) void ctx.data.session.message.sync(session.id).catch(() => undefined)
         // Commit cache/project changes with navigation instead of rebuilding
         // the outgoing Home list before leaving it.
         void startTransition(() => {
-          const tab = tabs.addSessionTab({ server: connKey, sessionId: session.id })
+          const tab = tabs.addSessionTab({ server, sessionId: session.id })
           if (!options?.background) tabs.select(tab)
           ctx.data.session.remember(session)
           ctx.projects.open(directory)
           if (!options?.background) ctx.projects.touch(directory)
         })
       },
-      archive: async (session: SessionInfo) => {
-        const conn = home.server.focused()
-        const ctx = home.server.focusedContext()
-        if (!conn || !ctx) return
+      archive: async ({ server, session }: HomeSessionRecord) => {
         await archiveHomeSession({
-          server: ServerConnection.key(conn),
+          server,
           session,
           // TODO: Restore archiving when the V2 client exposes a session archive API.
           archive: async (_sessionID) => Promise.reject(new Error("Session archiving is unavailable")),
@@ -308,10 +279,7 @@ export function createHomeSessionsController(home: HomeController) {
         dialog.show(() => <DeleteDialog server={server} session={session} />),
     },
     tab: {
-      isOpen: (record: HomeSessionRecord) => {
-        const server = home.selection.value().server
-        return !!server && sessionHasOpenTab(tabs.store, server, record.session)
-      },
+      isOpen: (record: HomeSessionRecord) => sessionHasOpenTab(tabs.store, record.server, record.session),
     },
   }
 }
@@ -321,7 +289,7 @@ function directories(project: LocalProject) {
 }
 
 export function homeSessionSearchKey(record: HomeSessionRecord) {
-  return `${pathKey(record.session.location.directory)}:${record.session.id}`
+  return record.key
 }
 
 // Calendar day in the local time zone, comparable as a number.

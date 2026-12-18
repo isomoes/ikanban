@@ -5,7 +5,6 @@ import type { HomeProjectSelection, LocalProject } from "@/shell/state/layout"
 
 export const HOME_PROJECT_NAV_LABEL = "min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
 
-export const serverContextMenuID = (server: ServerConnection.Http) => `server:${ServerConnection.key(server)}`
 export const projectContextMenuID = (server: ServerConnection.Http, directory: string) =>
   `project:${ServerConnection.key(server)}:${directory}`
 
@@ -20,17 +19,12 @@ export type HomeProjectsViewProps = {
   serverHealth: (server: ServerConnection.Http) => ServerHealth | undefined
   projectsForServer: (server: ServerConnection.Http) => LocalProject[]
   collapsed: (server: ServerConnection.Http) => boolean
-  canDefaultServer: boolean
-  defaultServerKey: ServerConnection.Key | null | undefined
+  onShowAll: () => void
   unseenCount: (server: ServerConnection.Http, project: LocalProject) => number
   onWheel: (event: WheelEvent) => void
   onChooseProject: (server: ServerConnection.Http) => void
   onFocusServer: (server: ServerConnection.Http) => void
   onToggleCollapsed: (server: ServerConnection.Http) => void
-  onEditServer: (server: ServerConnection.Http) => void
-  onSetDefaultServer: (server: ServerConnection.Http | undefined) => void
-  canRemoveServer: (server: ServerConnection.Http) => boolean
-  onRemoveServer: (server: ServerConnection.Http) => void
   onMoveProject: (server: ServerConnection.Http, worktree: string, index: number) => void
   onSelectProject: (server: ServerConnection.Http, directory: string) => void
   onAddProjects: (server: ServerConnection.Http, directories: string[]) => void

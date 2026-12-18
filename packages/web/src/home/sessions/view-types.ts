@@ -22,7 +22,7 @@ export type HomeSessionsViewProps = {
   groups: HomeSessionGroup[]
   loading: boolean
   showProjectName: boolean
-  server: ServerConnection.Key
+  server?: ServerConnection.Key
   canCreateSession: boolean
   searchValue: string
   searchPlaceholder: string
@@ -34,8 +34,8 @@ export type HomeSessionsViewProps = {
   titleOpacity: (id: HomeSessionGroup["id"]) => number
   isOpenTab: (record: HomeSessionRecord) => boolean
   onCreateSession: () => void
-  onOpenSession: (session: SessionInfo, options?: OpenSessionOptions) => void
-  onArchiveSession: (session: SessionInfo) => Promise<void>
+  onOpenSession: (record: HomeSessionRecord, options?: OpenSessionOptions) => void
+  onArchiveSession: (record: HomeSessionRecord) => Promise<void>
   onRenameSession: (server: ServerConnection.Key, session: SessionInfo, title: string) => Promise<boolean>
   onExportSession: (server: ServerConnection.Key, session: SessionInfo) => Promise<void>
   onDeleteSession: (server: ServerConnection.Key, session: SessionInfo) => void

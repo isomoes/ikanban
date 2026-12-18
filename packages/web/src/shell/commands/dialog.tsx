@@ -13,6 +13,7 @@ import { useSettings } from "@/settings/model"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useTabs } from "@/shell/tabs/tabs"
 import { SessionTabAvatar } from "@/shell/layout/session-tab-avatar"
+import { ServerBadge } from "@/servers/registry/badge"
 import { getRelativeTime } from "@/shell/time"
 import {
   createCommandPaletteFileEntry,
@@ -51,7 +52,7 @@ export function DialogCommandPalette(props: { onOpenFile?: (path: string) => voi
       placeholder={palette.language.t("palette.search.placeholder")}
       items={items}
       sources={[
-        palette.sessions,
+        ...palette.sessions.sources,
         async (query, signal) => {
           if (!query) return []
           const files = await palette.file.searchFiles(query, { signal })
@@ -234,6 +235,7 @@ function PaletteRow(props: {
       >
         <Match when={props.item.type === "command"}>
           <div class="command-palette-row-main">
+            <Show when={props.item.server}>{(key) => <ServerBadge server={key()} />}</Show>
             <div class="command-palette-row-text">
               <span class="command-palette-title">{props.item.title}</span>
               <Show when={props.item.description}>
@@ -254,6 +256,7 @@ function PaletteRow(props: {
         </Match>
         <Match when={props.item.type === "session"}>
           <div class="command-palette-row-main">
+            <Show when={props.item.server}>{(key) => <ServerBadge server={key()} />}</Show>
             <div class="relative shrink-0">
               <Show when={props.sessionOpen}>
                 <span
@@ -274,7 +277,11 @@ function PaletteRow(props: {
               </Show>
             </div>
             <div class="command-palette-row-text">
-              <span class="command-palette-title" classList={{ "opacity-70": !!props.item.archived }}>
+              <span
+                class="command-palette-title"
+                title={props.item.sessionID}
+                classList={{ "opacity-70": !!props.item.archived }}
+              >
                 {props.item.title}
               </span>
               <Show when={props.item.description}>

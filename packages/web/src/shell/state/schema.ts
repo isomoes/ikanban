@@ -60,6 +60,13 @@ const sessionViewSchema = Persistence.struct({
   pendingMessageAt: Schema.optional(Schema.Finite),
 })
 
+export const homeSchema = Persistence.struct({
+  selection: Persistence.struct({
+    server: Schema.optional(TabStorage.ServerKey),
+    directory: Schema.optional(Schema.String),
+  }),
+})
+
 export const layoutSchema = Persistence.struct({
   sidebar: Persistence.struct({
     opened: Schema.Boolean,
@@ -81,12 +88,7 @@ export const layoutSchema = Persistence.struct({
   mobileSidebar: Persistence.struct({ opened: Schema.Boolean }),
   sessionTabs: Persistence.record(Persistence.fallback(sessionTabsSchema, () => ({ all: [] }))),
   sessionView: Persistence.record(Persistence.fallback(sessionViewSchema, () => ({ scroll: {} }))),
-  home: Persistence.struct({
-    selection: Persistence.struct({
-      server: Schema.optional(TabStorage.ServerKey),
-      directory: Schema.optional(Schema.String),
-    }),
-  }),
+  home: homeSchema,
 })
 
 export const layoutPersistence = Persistence.migrate(

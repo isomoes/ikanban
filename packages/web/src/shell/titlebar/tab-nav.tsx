@@ -9,6 +9,7 @@ import { Menu } from "@ikanban/ui/menu"
 import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, serverName, useServers } from "@/runtime/server/registry"
+import { ServerBadge } from "@/servers/registry/badge"
 import { displayName, projectForSession } from "@/shell/layout/helpers"
 import { SessionTabAvatar } from "@/shell/layout/session-tab-avatar"
 import { SessionProgressIndicatorV2 } from "@ikanban/session-ui/v2/session-progress-indicator-v2"
@@ -237,6 +238,7 @@ export function TabNavItem(props: {
         }}
         class="flex h-full min-w-0 flex-1 flex-row items-center gap-1.5 text-[13px] font-medium text-v2-text-text-faint group-data-[active='true']:text-v2-text-text-base group-data-[editing='true']:text-v2-text-text-base [-webkit-user-drag:none]"
       >
+        <ServerBadge server={props.server} />
         <span data-slot="project-avatar-slot" class="flex size-4 shrink-0 items-center justify-center">
           <Show
             when={props.session}
@@ -262,13 +264,6 @@ export function TabNavItem(props: {
             )}
           </Show>
         </span>
-        <Show when={props.orientation !== "vertical" && projectName()}>
-          {(name) => (
-            <span data-slot="tab-project" dir="auto" title={previewPath()}>
-              {name()}
-            </span>
-          )}
-        </Show>
         <span
           ref={(el) => {
             titleEl = el

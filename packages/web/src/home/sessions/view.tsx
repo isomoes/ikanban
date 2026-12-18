@@ -80,11 +80,11 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
                     <div
                       class={`flex min-w-0 flex-col gap-px pt-2 md:pt-4 ${index === props.groups.length - 1 ? "" : "mb-6"}`}
                     >
-                      {/* Rows key by session ID: session.sync replaces the
+                      {/* Rows key by server and session ID: session.sync replaces the
                           stored session object wholesale, so reference-keyed
                           rows would be disposed mid-interaction whenever a
                           sync response lands. */}
-                      <Key each={group().sessions} by={(record) => record.session.id}>
+                      <Key each={group().sessions} by={(record) => record.key}>
                         {(record) => <HomeSessionRow {...props} record={record()} rowUI={rowUI} setRowUI={setRowUI} />}
                       </Key>
                     </div>

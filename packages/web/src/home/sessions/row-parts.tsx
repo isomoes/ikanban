@@ -2,6 +2,7 @@ import { Show } from "solid-js"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { HomeSessionStatusController, type HomeSessionRecord } from "./controller"
 import type { HomeSessionsViewProps } from "./view-types"
+import { ServerBadge } from "@/servers/registry/badge"
 
 export function HomeSessionLeadingController(props: {
   server: HomeSessionsViewProps["server"]
@@ -9,19 +10,24 @@ export function HomeSessionLeadingController(props: {
   record: HomeSessionRecord
 }) {
   return (
-    <HomeSessionStatusController
-      server={props.server}
-      record={props.record}
-      isOpenTab={props.isOpenTab}
-      render={(state) => (
-        <HomeSessionLeading
-          record={props.record}
-          open={state.open()}
-          unread={state.unread()}
-          loading={state.loading()}
-        />
-      )}
-    />
+    <>
+      <Show when={!props.server}>
+        <ServerBadge server={props.record.server} />
+      </Show>
+      <HomeSessionStatusController
+        server={props.record.server}
+        record={props.record}
+        isOpenTab={props.isOpenTab}
+        render={(state) => (
+          <HomeSessionLeading
+            record={props.record}
+            open={state.open()}
+            unread={state.unread()}
+            loading={state.loading()}
+          />
+        )}
+      />
+    </>
   )
 }
 

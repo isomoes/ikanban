@@ -2,6 +2,7 @@ import { createMemo, createResource, on, createEffect, untrack, type Accessor } 
 import { createStore, unwrap } from "solid-js/store"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { makeEventListener } from "@solid-primitives/event-listener"
+import { useDialog } from "@ikanban/ui/context/dialog"
 import { LayoutRoute, useLayout } from "@/shell/state/layout"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -73,6 +74,7 @@ export function createTitlebarController(options: { mobile: Accessor<boolean> })
   ])
 
   const layout = useLayout()
+  const dialog = useDialog()
   const global = useGlobal()
 
   const tabs = useTabs()
@@ -198,14 +200,18 @@ export function createTitlebarController(options: { mobile: Accessor<boolean> })
       case "settings":
       case "home": {
         const selection = layout.home.selection()
-        const conn =
-          global.servers.list().find((item) => ServerConnection.key(item) === selection.server) ??
-          global.servers.list()[0]
+        const servers = global.servers.list()
+        const conn = servers.find((item) => ServerConnection.key(item) === selection.server) ??
+          (servers.length === 1 ? servers[0] : undefined)
         const projects = conn ? global.ensureServerCtx(conn).projects : undefined
-        const project =
-          projects?.list().find((item) => item.worktree === selection.directory) ??
-          projects?.list().find((item) => item.worktree === projects.last()) ??
-          projects?.list()[0]
+        const selected = projects?.list().find((item) => item.worktree === selection.directory)
+        if (!selected && servers.length > 1) {
+          void import("@/home/projects/search-dialog").then(({ NewSessionProjectSearch }) => {
+            void dialog.show(() => NewSessionProjectSearch({ server: conn && ServerConnection.key(conn) }))
+          })
+          return
+        }
+        const project = selected ?? projects?.list().find((item) => item.worktree === projects.last()) ?? projects?.list()[0]
         if (conn && project) {
           void tabs.newDraft({ server: ServerConnection.key(conn), directory: project.worktree }, "")
           return

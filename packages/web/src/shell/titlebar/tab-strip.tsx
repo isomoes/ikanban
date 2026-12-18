@@ -217,6 +217,7 @@ function DraftTabSlot(props: {
       }}
     >
       <DraftTabItem
+        server={props.tab.server}
         ref={(el) => {
           ref = el
         }}
