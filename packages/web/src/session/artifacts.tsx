@@ -103,7 +103,7 @@ export function SessionOutputsButton(props: {
   )
   return (
     <Tooltip placement="bottom" value={label()}>
-      <IconButton size="small" variant="ghost-muted" icon={<Icon name="folder" />} aria-label={label()} onClick={open} />
+      <IconButton size="small" variant="ghost-muted" icon={<Icon name="window-cursor" />} aria-label={label()} onClick={open} />
     </Tooltip>
   )
 }

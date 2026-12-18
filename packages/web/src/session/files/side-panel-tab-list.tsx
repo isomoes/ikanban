@@ -107,7 +107,7 @@ export function SessionSideTabList(props: {
               {(artifact) => (
                 <SortableTab tab={tab} index={tabs().all().indexOf(tab)} onTabClose={tabs().close}>
                   <div class="flex min-w-0 max-w-48 items-center gap-1.5">
-                    <Icon name="folder" size="small" class="shrink-0" />
+                    <Icon name="window-cursor" size="small" class="shrink-0" />
                     <PublishedArtifactTabLabel artifact={artifact()} />
                   </div>
                 </SortableTab>
