@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.6.20] - 2026-12-18
+
+- Web: Combined sessions from multiple servers in one view with server badges and per-tab filters. Search results and session actions stay tied to the correct server. (@isomoes) [6f5de77](https://github.com/isomoes/ikanban/commit/6f5de77f3c90053eeee488bdf639a742712c5046)
+- Web: Added a project picker for new sessions and improved project navigation on mobile and with a keyboard. (@isomoes) [6f5de77](https://github.com/isomoes/ikanban/commit/6f5de77f3c90053eeee488bdf639a742712c5046)
+- Web: Changed the session outputs icon to a browser window. (@isomoes) [2224bb9](https://github.com/isomoes/ikanban/commit/2224bb9bd8b6cb5f2cdac63fab057ebf4182e2f8)
+- Docs: Added the v0.6.18 Bilibili video to the README. (@isomoes) [900f44c](https://github.com/isomoes/ikanban/commit/900f44cc46d1f8c5963ee43925e4a01a02648759)
+
 ## [0.6.19] - 2026-12-04
 
 - Web: Fixed inline PDF previews so they stay in the file panel instead of opening a dialog. (@isomoes) [765d7cd](https://github.com/isomoes/ikanban/commit/765d7cdfa330613a0387fb612c0e3e9cbe814514)
